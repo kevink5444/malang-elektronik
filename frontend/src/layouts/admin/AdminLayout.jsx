@@ -35,18 +35,28 @@ const navigation = [
   {
     title: 'MANAJEMEN TOKO',
     items: [
-      { label: 'Produk', icon: Package },
-      { label: 'Kategori', icon: Tags },
-      { label: 'Pesanan', icon: ShoppingCart },
-      { label: 'Pelanggan', icon: Users },
+      { label: 'Produk', icon: Package, enabled: false },
+      { label: 'Kategori', icon: Tags, enabled: false },
+      { label: 'Pesanan', icon: ShoppingCart, enabled: false },
+      { label: 'Pelanggan', icon: Users, enabled: false },
     ],
   },
   {
     title: 'ADMINISTRASI',
     items: [
-      { label: 'Pengguna', icon: Users },
-      { label: 'Role & Permission', icon: ShieldCheck },
-      { label: 'Pengaturan', icon: Settings },
+      {
+        label: 'Pengguna',
+        path: '/admin/users',
+        icon: Users,
+        enabled: true,
+      },
+      {
+        label: 'Role & Permission',
+        path: '/admin/roles',
+        icon: ShieldCheck,
+        enabled: true,
+      },
+      { label: 'Pengaturan', icon: Settings, enabled: false },
     ],
   },
 ];
@@ -54,7 +64,11 @@ const navigation = [
 function SidebarContent({ onNavigate, collapsed }) {
   return (
     <>
-      <div className="flex h-16 items-center gap-3 border-b border-slate-800 px-5">
+      <div
+        className={`flex h-16 shrink-0 items-center gap-3 border-b border-slate-800 ${
+          collapsed ? 'justify-center px-2' : 'px-5'
+        }`}
+      >
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-600">
           <Store size={19} className="text-white" />
         </div>
@@ -71,7 +85,7 @@ function SidebarContent({ onNavigate, collapsed }) {
         )}
       </div>
 
-      <nav className="flex-1 space-y-7 overflow-y-auto px-3 py-6">
+      <nav className="min-h-0 flex-1 space-y-7 overflow-y-auto overflow-x-hidden px-3 py-6">
         {navigation.map((group) => (
           <div key={group.title}>
             {!collapsed && (
@@ -88,14 +102,18 @@ function SidebarContent({ onNavigate, collapsed }) {
                   return (
                     <div
                       key={item.label}
-                      title={collapsed ? item.label : 'Segera tersedia'}
-                      className="flex cursor-not-allowed items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-slate-500"
+                      title={collapsed ? `${item.label} - Segera tersedia` : 'Segera tersedia'}
+                      className={`flex cursor-not-allowed items-center gap-3 rounded-lg py-2.5 text-sm text-slate-500 ${
+                        collapsed ? 'justify-center px-2' : 'px-3'
+                      }`}
                     >
                       <Icon size={18} className="shrink-0" />
 
                       {!collapsed && (
                         <>
-                          <span className="flex-1">{item.label}</span>
+                          <span className="min-w-0 flex-1 truncate">
+                            {item.label}
+                          </span>
                           <span className="text-[9px] text-slate-600">
                             Segera
                           </span>
@@ -109,11 +127,13 @@ function SidebarContent({ onNavigate, collapsed }) {
                   <NavLink
                     key={item.path}
                     to={item.path}
-                    end
+                    end={item.path === '/admin'}
                     onClick={onNavigate}
                     title={collapsed ? item.label : undefined}
                     className={({ isActive }) =>
-                      `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
+                      `flex items-center gap-3 rounded-lg py-2.5 text-sm font-medium transition ${
+                        collapsed ? 'justify-center px-2' : 'px-3'
+                      } ${
                         isActive
                           ? 'bg-blue-600 text-white shadow-lg shadow-blue-950/30'
                           : 'text-slate-400 hover:bg-slate-800 hover:text-white'
@@ -122,7 +142,9 @@ function SidebarContent({ onNavigate, collapsed }) {
                   >
                     <Icon size={18} className="shrink-0" />
 
-                    {!collapsed && <span>{item.label}</span>}
+                    {!collapsed && (
+                      <span className="min-w-0 truncate">{item.label}</span>
+                    )}
                   </NavLink>
                 );
               })}
@@ -131,20 +153,22 @@ function SidebarContent({ onNavigate, collapsed }) {
         ))}
       </nav>
 
-      <div className="border-t border-slate-800 p-4">
-        <div className="flex items-center gap-3 rounded-lg bg-slate-800/70 p-3">
+      <div className="shrink-0 border-t border-slate-800 p-3">
+        <div
+          className={`flex items-center gap-3 rounded-lg bg-slate-800/70 p-3 ${
+            collapsed ? 'justify-center' : ''
+          }`}
+        >
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-600 text-sm font-bold text-white">
             ME
           </div>
 
           {!collapsed && (
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-white">
+              <p className="truncate text-xs font-semibold text-white">
                 MalangElektronik
               </p>
-              <p className="text-[10px] text-slate-400">
-                Admin Panel
-              </p>
+              <p className="text-[10px] text-slate-400">Admin Panel</p>
             </div>
           )}
         </div>
@@ -164,6 +188,8 @@ export default function AdminLayout() {
   const [logoutError, setLogoutError] = useState('');
 
   const handleLogout = async () => {
+    if (loggingOut) return;
+
     setLoggingOut(true);
     setLogoutError('');
 
@@ -172,9 +198,10 @@ export default function AdminLayout() {
       navigate('/login', { replace: true });
     } catch (error) {
       console.error('Logout gagal:', error);
+
       setLogoutError(
         error.response?.data?.message ||
-        'Logout gagal. Silakan coba kembali.',
+          'Logout gagal. Silakan coba kembali.',
       );
     } finally {
       setLoggingOut(false);
@@ -184,7 +211,7 @@ export default function AdminLayout() {
   const initial = user?.name?.charAt(0)?.toUpperCase() || 'A';
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen w-full overflow-x-clip bg-slate-50">
       {mobileOpen && (
         <button
           type="button"
@@ -195,13 +222,13 @@ export default function AdminLayout() {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-slate-950 transition-all duration-300 ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col overflow-hidden bg-slate-950 transition-[width,transform] duration-300 ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         } lg:translate-x-0 ${
           collapsed ? 'lg:w-20' : 'lg:w-64'
         }`}
       >
-        <div className="absolute right-3 top-5 lg:hidden">
+        <div className="absolute right-3 top-5 z-10 lg:hidden">
           <button
             type="button"
             onClick={() => setMobileOpen(false)}
@@ -219,16 +246,16 @@ export default function AdminLayout() {
       </aside>
 
       <div
-        className={`min-h-screen transition-all duration-300 ${
+        className={`min-h-screen min-w-0 w-full transition-[padding] duration-300 ${
           collapsed ? 'lg:pl-20' : 'lg:pl-64'
         }`}
       >
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-6">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-30 flex h-16 min-w-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
+              className="shrink-0 rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
               aria-label="Buka navigasi"
             >
               <Menu size={21} />
@@ -237,7 +264,7 @@ export default function AdminLayout() {
             <button
               type="button"
               onClick={() => setCollapsed((current) => !current)}
-              className="hidden rounded-lg p-2 text-slate-500 hover:bg-slate-100 lg:block"
+              className="hidden shrink-0 rounded-lg p-2 text-slate-500 hover:bg-slate-100 lg:block"
               aria-label="Ubah ukuran sidebar"
             >
               {collapsed ? (
@@ -247,32 +274,37 @@ export default function AdminLayout() {
               )}
             </button>
 
-            <div>
-              <p className="text-sm font-semibold text-slate-800">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-slate-800">
                 Panel Administrasi
               </p>
-              <p className="hidden text-xs text-slate-400 sm:block">
+              <p className="hidden truncate text-xs text-slate-400 sm:block">
                 MalangElektronik Management System
               </p>
             </div>
           </div>
 
-          <div className="relative">
+          <div className="relative shrink-0">
             <button
               type="button"
-              onClick={() => setProfileOpen((current) => !current)}
+              onClick={() => {
+                setProfileOpen((current) => !current);
+                setLogoutError('');
+              }}
               className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-50"
+              aria-expanded={profileOpen}
+              aria-label="Menu profil pengguna"
             >
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700">
                 {initial}
               </div>
 
-              <div className="hidden text-left sm:block">
-                <p className="max-w-36 truncate text-xs font-semibold text-slate-800">
-                  {user?.name}
+              <div className="hidden max-w-36 text-left sm:block">
+                <p className="truncate text-xs font-semibold text-slate-800">
+                  {user?.name || 'Administrator'}
                 </p>
-                <p className="text-[10px] text-slate-500">
-                  {user?.role_name}
+                <p className="truncate text-[10px] text-slate-500">
+                  {user?.role_name || 'Admin'}
                 </p>
               </div>
 
@@ -280,7 +312,7 @@ export default function AdminLayout() {
             </button>
 
             {profileOpen && (
-              <div className="absolute right-0 top-12 w-64 rounded-xl border border-slate-200 bg-white p-3 shadow-xl">
+              <div className="absolute right-0 top-12 z-50 w-64 rounded-xl border border-slate-200 bg-white p-3 shadow-xl">
                 <div className="border-b border-slate-100 px-2 pb-3">
                   <p className="truncate text-sm font-semibold text-slate-800">
                     {user?.name}
@@ -303,7 +335,7 @@ export default function AdminLayout() {
                   type="button"
                   disabled={loggingOut}
                   onClick={handleLogout}
-                  className="mt-2 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                  className="mt-2 flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <LogOut size={16} />
                   {loggingOut ? 'Sedang keluar...' : 'Logout'}
@@ -313,7 +345,7 @@ export default function AdminLayout() {
           </div>
         </header>
 
-        <main className="p-4 sm:p-6 lg:p-8">
+        <main className="min-w-0 w-full p-4 sm:p-6 lg:p-8">
           <Outlet />
         </main>
 

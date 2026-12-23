@@ -1,9 +1,14 @@
+
 <?php
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\Admin\UserController;
+use App\Http\Controllers\Api\Admin\RoleController;
+use App\Http\Controllers\Api\Admin\PermissionController;
+use App\Http\Controllers\Api\Admin\UserPermissionController;
 use Illuminate\Support\Facades\Route;
-
+use App\Http\Controllers\Api\Admin\CategoryController;
+use App\Http\Controllers\Api\Admin\ProductController;
 Route::get('/status', function () {
     return response()->json([
         'success' => true,
@@ -28,7 +33,6 @@ Route::prefix('auth')->group(function () {
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
-
         Route::get('/me', [AuthController::class, 'me']);
     });
 });
@@ -45,7 +49,56 @@ Route::prefix('admin')
         'role:super-admin,admin',
     ])
     ->group(function () {
+        /*
+|--------------------------------------------------------------------------
+| Category Management
+|--------------------------------------------------------------------------
+*/
 
+Route::prefix('categories')->group(function () {
+    Route::get('/', [CategoryController::class, 'index'])
+        ->middleware('permission:categories.view');
+
+    Route::post('/', [CategoryController::class, 'store'])
+        ->middleware('permission:categories.create');
+
+    Route::get('/{category}', [CategoryController::class, 'show'])
+        ->whereNumber('category')
+        ->middleware('permission:categories.view');
+
+    Route::put('/{category}', [CategoryController::class, 'update'])
+        ->whereNumber('category')
+        ->middleware('permission:categories.update');
+
+    Route::delete('/{category}', [CategoryController::class, 'destroy'])
+        ->whereNumber('category')
+        ->middleware('permission:categories.delete');
+});
+/*
+|--------------------------------------------------------------------------
+| Product Management
+|--------------------------------------------------------------------------
+*/
+
+Route::prefix('products')->group(function () {
+    Route::get('/', [ProductController::class, 'index'])
+        ->middleware('permission:products.view');
+
+    Route::post('/', [ProductController::class, 'store'])
+        ->middleware('permission:products.create');
+
+    Route::get('/{product}', [ProductController::class, 'show'])
+        ->whereNumber('product')
+        ->middleware('permission:products.view');
+
+    Route::put('/{product}', [ProductController::class, 'update'])
+        ->whereNumber('product')
+        ->middleware('permission:products.update');
+
+    Route::delete('/{product}', [ProductController::class, 'destroy'])
+        ->whereNumber('product')
+        ->middleware('permission:products.delete');
+});
         /*
         |--------------------------------------------------------------------------
         | User Management
@@ -53,7 +106,6 @@ Route::prefix('admin')
         */
 
         Route::prefix('users')->group(function () {
-
             Route::get('/', [UserController::class, 'index'])
                 ->middleware('permission:users.view');
 
@@ -71,5 +123,76 @@ Route::prefix('admin')
             Route::delete('/{user}', [UserController::class, 'destroy'])
                 ->whereNumber('user')
                 ->middleware('permission:users.delete');
+
+            /*
+            | User-specific Permission
+            */
+
+            Route::get('/{user}/permissions', [
+                UserPermissionController::class,
+                'index',
+            ])->whereNumber('user')
+                ->middleware('permission:user_permissions.manage');
+
+            Route::put('/{user}/permissions', [
+                UserPermissionController::class,
+                'sync',
+            ])->whereNumber('user')
+                ->middleware('permission:user_permissions.manage');
+
+            Route::delete('/{user}/permissions', [
+                UserPermissionController::class,
+                'reset',
+            ])->whereNumber('user')
+                ->middleware('permission:user_permissions.manage');
         });
+
+        /*
+        |--------------------------------------------------------------------------
+        | Role Management
+        |--------------------------------------------------------------------------
+        */
+
+        Route::prefix('roles')->group(function () {
+            Route::get('/', [RoleController::class, 'index'])
+                ->middleware('permission:roles.view');
+
+            Route::post('/', [RoleController::class, 'store'])
+                ->middleware('permission:roles.manage');
+
+            Route::get('/{role}', [RoleController::class, 'show'])
+                ->whereNumber('role')
+                ->middleware('permission:roles.view');
+
+            Route::put('/{role}', [RoleController::class, 'update'])
+                ->whereNumber('role')
+                ->middleware('permission:roles.manage');
+
+            Route::delete('/{role}', [RoleController::class, 'destroy'])
+                ->whereNumber('role')
+                ->middleware('permission:roles.manage');
+
+            Route::put('/{role}/permissions', [
+                RoleController::class,
+                'syncPermissions',
+            ])->whereNumber('role')
+                ->middleware('permission:roles.manage');
+        });
+
+        /*
+        |--------------------------------------------------------------------------
+        | Permission Catalog
+        |--------------------------------------------------------------------------
+        */
+
+        Route::get('/permissions', [
+            PermissionController::class,
+            'index',
+        ])->middleware('permission:permissions.view');
+
+        Route::get('/permissions/{permission}', [
+            PermissionController::class,
+            'show',
+        ])->whereNumber('permission')
+            ->middleware('permission:permissions.view');
     });

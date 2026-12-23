@@ -1,10 +1,12 @@
 
-import { Navigate, Route, Routes } from 'react-router-dom';
-
+import { Route, Routes } from 'react-router-dom';
+import RolesPage from '../pages/admin/RolesPage';
 import LoginPage from '../pages/auth/LoginPage';
 import RegisterPage from '../pages/auth/RegisterPage';
 
 import DashboardPage from '../pages/admin/DashboardPage';
+import UsersPage from '../pages/admin/UsersPage';
+
 import AdminLayout from '../layouts/admin/AdminLayout';
 
 import ProtectedRoute from './ProtectedRoute';
@@ -70,11 +72,9 @@ function NotFoundPage() {
 export default function AppRoutes() {
   return (
     <Routes>
-      {/* Halaman autentikasi */}
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
 
-      {/* Area administrator */}
       <Route
         element={
           <ProtectedRoute
@@ -84,10 +84,11 @@ export default function AppRoutes() {
       >
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<DashboardPage />} />
+          <Route path="users" element={<UsersPage />} />
+          <Route path="roles" element={<RolesPage />} />
         </Route>
       </Route>
 
-      {/* Area customer */}
       <Route
         element={
           <ProtectedRoute allowedRoles={['customer']} />
@@ -99,7 +100,6 @@ export default function AppRoutes() {
         />
       </Route>
 
-      {/* Halaman tidak ditemukan */}
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
