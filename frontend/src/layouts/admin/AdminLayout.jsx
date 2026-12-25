@@ -35,8 +35,10 @@ const navigation = [
   {
     title: 'MANAJEMEN TOKO',
     items: [
-      { label: 'Produk', icon: Package, enabled: false },
-      { label: 'Kategori', icon: Tags, enabled: false },
+      {label: 'Produk',path: '/admin/products',icon: Package,enabled: true,
+    },
+      {label: 'Kategori',path: '/admin/categories',icon: Tags,enabled: true,
+    },
       { label: 'Pesanan', icon: ShoppingCart, enabled: false },
       { label: 'Pelanggan', icon: Users, enabled: false },
     ],

@@ -3,10 +3,10 @@ import { Route, Routes } from 'react-router-dom';
 import RolesPage from '../pages/admin/RolesPage';
 import LoginPage from '../pages/auth/LoginPage';
 import RegisterPage from '../pages/auth/RegisterPage';
-
+import CategoriesPage from '../pages/admin/CategoriesPage';
 import DashboardPage from '../pages/admin/DashboardPage';
 import UsersPage from '../pages/admin/UsersPage';
-
+import ProductsPage from '../pages/admin/ProductsPage';
 import AdminLayout from '../layouts/admin/AdminLayout';
 
 import ProtectedRoute from './ProtectedRoute';
@@ -84,6 +84,8 @@ export default function AppRoutes() {
       >
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<DashboardPage />} />
+          <Route path="categories" element={<CategoriesPage />} />
+          <Route path="products" element={<ProductsPage />} />
           <Route path="users" element={<UsersPage />} />
           <Route path="roles" element={<RolesPage />} />
         </Route>

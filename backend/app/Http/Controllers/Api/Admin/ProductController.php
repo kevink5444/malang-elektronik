@@ -468,6 +468,53 @@ class ProductController extends Controller
             'message' => 'Produk dan seluruh gambarnya berhasil dihapus.',
         ]);
     }
+    /**
+ * Delete one image belonging to a product.
+ */
+public function destroyImage(
+    Product $product,
+    ProductImage $image
+): JsonResponse {
+    if ($image->product_id !== $product->id) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Gambar tidak ditemukan pada produk ini.',
+        ], 404);
+    }
+
+    $imagePath = $image->image_path;
+    $wasPrimary = $image->is_primary;
+
+    DB::transaction(function () use ($product, $image, $wasPrimary) {
+        $image->delete();
+
+        if ($wasPrimary) {
+            $nextImage = $product->images()
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->first();
+
+            if ($nextImage) {
+                $nextImage->update([
+                    'is_primary' => true,
+                ]);
+            }
+        }
+    });
+
+    Storage::disk('public')->delete($imagePath);
+
+    return response()->json([
+        'success' => true,
+        'message' => 'Gambar produk berhasil dihapus.',
+        'data' => [
+            'deleted_image_id' => $image->id,
+            'new_primary_image_id' => $wasPrimary
+                ? $product->images()->where('is_primary', true)->value('id')
+                : $product->images()->where('is_primary', true)->value('id'),
+        ],
+    ]);
+}
 
     /**
      * Store uploaded product images.

@@ -6,9 +6,16 @@ use App\Http\Controllers\Api\Admin\UserController;
 use App\Http\Controllers\Api\Admin\RoleController;
 use App\Http\Controllers\Api\Admin\PermissionController;
 use App\Http\Controllers\Api\Admin\UserPermissionController;
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\Admin\CategoryController;
 use App\Http\Controllers\Api\Admin\ProductController;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| API Status
+|--------------------------------------------------------------------------
+*/
+
 Route::get('/status', function () {
     return response()->json([
         'success' => true,
@@ -49,56 +56,67 @@ Route::prefix('admin')
         'role:super-admin,admin',
     ])
     ->group(function () {
+
         /*
-|--------------------------------------------------------------------------
-| Category Management
-|--------------------------------------------------------------------------
-*/
+        |--------------------------------------------------------------------------
+        | Category Management
+        |--------------------------------------------------------------------------
+        */
 
-Route::prefix('categories')->group(function () {
-    Route::get('/', [CategoryController::class, 'index'])
-        ->middleware('permission:categories.view');
+        Route::prefix('categories')->group(function () {
+            Route::get('/', [CategoryController::class, 'index'])
+                ->middleware('permission:categories.view');
 
-    Route::post('/', [CategoryController::class, 'store'])
-        ->middleware('permission:categories.create');
+            Route::post('/', [CategoryController::class, 'store'])
+                ->middleware('permission:categories.create');
 
-    Route::get('/{category}', [CategoryController::class, 'show'])
-        ->whereNumber('category')
-        ->middleware('permission:categories.view');
+            Route::get('/{category}', [CategoryController::class, 'show'])
+                ->whereNumber('category')
+                ->middleware('permission:categories.view');
 
-    Route::put('/{category}', [CategoryController::class, 'update'])
-        ->whereNumber('category')
-        ->middleware('permission:categories.update');
+            Route::put('/{category}', [CategoryController::class, 'update'])
+                ->whereNumber('category')
+                ->middleware('permission:categories.update');
 
-    Route::delete('/{category}', [CategoryController::class, 'destroy'])
-        ->whereNumber('category')
-        ->middleware('permission:categories.delete');
-});
-/*
-|--------------------------------------------------------------------------
-| Product Management
-|--------------------------------------------------------------------------
-*/
+            Route::delete('/{category}', [CategoryController::class, 'destroy'])
+                ->whereNumber('category')
+                ->middleware('permission:categories.delete');
+        });
 
-Route::prefix('products')->group(function () {
-    Route::get('/', [ProductController::class, 'index'])
-        ->middleware('permission:products.view');
+        /*
+        |--------------------------------------------------------------------------
+        | Product Management
+        |--------------------------------------------------------------------------
+        */
 
-    Route::post('/', [ProductController::class, 'store'])
-        ->middleware('permission:products.create');
+        Route::prefix('products')->group(function () {
+            Route::get('/', [ProductController::class, 'index'])
+                ->middleware('permission:products.view');
 
-    Route::get('/{product}', [ProductController::class, 'show'])
-        ->whereNumber('product')
-        ->middleware('permission:products.view');
+            Route::post('/', [ProductController::class, 'store'])
+                ->middleware('permission:products.create');
 
-    Route::put('/{product}', [ProductController::class, 'update'])
-        ->whereNumber('product')
-        ->middleware('permission:products.update');
+            Route::get('/{product}', [ProductController::class, 'show'])
+                ->whereNumber('product')
+                ->middleware('permission:products.view');
 
-    Route::delete('/{product}', [ProductController::class, 'destroy'])
-        ->whereNumber('product')
-        ->middleware('permission:products.delete');
-});
+            Route::put('/{product}', [ProductController::class, 'update'])
+                ->whereNumber('product')
+                ->middleware('permission:products.update');
+
+            Route::delete('/{product}', [ProductController::class, 'destroy'])
+                ->whereNumber('product')
+                ->middleware('permission:products.delete');
+
+            Route::delete('/{product}/images/{image}', [
+                ProductController::class,
+                'destroyImage',
+            ])
+                ->whereNumber('product')
+                ->whereNumber('image')
+                ->middleware('permission:products.update');
+        });
+
         /*
         |--------------------------------------------------------------------------
         | User Management
@@ -131,19 +149,22 @@ Route::prefix('products')->group(function () {
             Route::get('/{user}/permissions', [
                 UserPermissionController::class,
                 'index',
-            ])->whereNumber('user')
+            ])
+                ->whereNumber('user')
                 ->middleware('permission:user_permissions.manage');
 
             Route::put('/{user}/permissions', [
                 UserPermissionController::class,
                 'sync',
-            ])->whereNumber('user')
+            ])
+                ->whereNumber('user')
                 ->middleware('permission:user_permissions.manage');
 
             Route::delete('/{user}/permissions', [
                 UserPermissionController::class,
                 'reset',
-            ])->whereNumber('user')
+            ])
+                ->whereNumber('user')
                 ->middleware('permission:user_permissions.manage');
         });
 
@@ -175,7 +196,8 @@ Route::prefix('products')->group(function () {
             Route::put('/{role}/permissions', [
                 RoleController::class,
                 'syncPermissions',
-            ])->whereNumber('role')
+            ])
+                ->whereNumber('role')
                 ->middleware('permission:roles.manage');
         });
 
@@ -193,6 +215,7 @@ Route::prefix('products')->group(function () {
         Route::get('/permissions/{permission}', [
             PermissionController::class,
             'show',
-        ])->whereNumber('permission')
+        ])
+            ->whereNumber('permission')
             ->middleware('permission:permissions.view');
     });
