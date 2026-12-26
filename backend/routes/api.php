@@ -3,16 +3,19 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\Admin\UserController;
+use App\Http\Controllers\Api\Admin\CustomerController;
 use App\Http\Controllers\Api\Admin\RoleController;
 use App\Http\Controllers\Api\Admin\PermissionController;
 use App\Http\Controllers\Api\Admin\UserPermissionController;
 use App\Http\Controllers\Api\Admin\CategoryController;
 use App\Http\Controllers\Api\Admin\ProductController;
+use App\Http\Controllers\Api\Admin\StoreSettingController as AdminStoreSettingController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\Admin\OrderController;
 use App\Http\Controllers\Api\Customer\CheckoutController;
 use App\Http\Controllers\Api\Storefront\ProductController as StorefrontProductController;
 use App\Http\Controllers\Api\Storefront\CategoryController as StorefrontCategoryController;
+use App\Http\Controllers\Api\Storefront\StoreSettingController as StorefrontStoreSettingController;
 /*
 |--------------------------------------------------------------------------
 | API Status
@@ -48,6 +51,8 @@ Route::prefix('storefront')->group(function () {
         StorefrontCategoryController::class,
         'index',
     ]);
+
+    Route::get('/settings', [StorefrontStoreSettingController::class, 'show']);
 });
 /*
 |--------------------------------------------------------------------------
@@ -80,6 +85,12 @@ Route::prefix('admin')
         'role:super-admin,admin',
     ])
     ->group(function () {
+
+        /* Store Settings */
+        Route::get('/settings', [AdminStoreSettingController::class, 'show'])
+            ->middleware('permission:settings.view');
+        Route::put('/settings', [AdminStoreSettingController::class, 'update'])
+            ->middleware('permission:settings.manage');
 
         /*
         |--------------------------------------------------------------------------
@@ -160,6 +171,21 @@ Route::prefix('admin')
                 ->middleware('permission:orders.update');
         });
 
+
+        /*
+        |--------------------------------------------------------------------------
+        | Customer Management
+        |--------------------------------------------------------------------------
+        */
+
+        Route::prefix('customers')->group(function () {
+            Route::get('/', [CustomerController::class, 'index'])
+                ->middleware('permission:customers.view');
+
+            Route::get('/{customer}', [CustomerController::class, 'show'])
+                ->whereNumber('customer')
+                ->middleware('permission:customers.view');
+        });
 
         /*
         |--------------------------------------------------------------------------

@@ -5,7 +5,10 @@ import RegisterPage from '../pages/auth/RegisterPage';
 import CategoriesPage from '../pages/admin/CategoriesPage';
 import DashboardPage from '../pages/admin/DashboardPage';
 import UsersPage from '../pages/admin/UsersPage';
+import CustomersPage from '../pages/admin/CustomersPage';
 import ProductsPage from '../pages/admin/ProductsPage';
+import OrdersPage from '../pages/admin/OrdersPage';
+import StoreSettingsPage from '../pages/admin/StoreSettingsPage';
 import AdminLayout from '../layouts/admin/AdminLayout';
 import StorefrontLayout from '../layouts/storefront/StorefrontLayout';
 import HomePage from '../pages/storefront/HomePage';
@@ -31,6 +34,9 @@ export default function AppRoutes() {
           <Route index element={<DashboardPage />} />
           <Route path="categories" element={<CategoriesPage />} />
           <Route path="products" element={<ProductsPage />} />
+          <Route path="orders" element={<OrdersPage />} />
+          <Route path="customers" element={<CustomersPage />} />
+          <Route path="settings" element={<StoreSettingsPage />} />
           <Route path="users" element={<UsersPage />} />
           <Route path="roles" element={<RolesPage />} />
         </Route>

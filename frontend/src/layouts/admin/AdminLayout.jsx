@@ -39,8 +39,8 @@ const navigation = [
     },
       {label: 'Kategori',path: '/admin/categories',icon: Tags,enabled: true,
     },
-      { label: 'Pesanan', icon: ShoppingCart, enabled: false },
-      { label: 'Pelanggan', icon: Users, enabled: false },
+      { label: 'Pesanan', path: '/admin/orders', icon: ShoppingCart, enabled: true },
+      { label: 'Pelanggan', path: '/admin/customers', icon: Users, enabled: true },
     ],
   },
   {
@@ -58,7 +58,7 @@ const navigation = [
         icon: ShieldCheck,
         enabled: true,
       },
-      { label: 'Pengaturan', icon: Settings, enabled: false },
+      { label: 'Pengaturan', path: '/admin/settings', icon: Settings, enabled: true },
     ],
   },
 ];

@@ -248,6 +248,7 @@ class RolePermissionSeeder extends Seeder
                 'users.update',
 
                 'settings.view',
+                'settings.manage',
                 'activity_logs.view',
 
                 'profile.view',

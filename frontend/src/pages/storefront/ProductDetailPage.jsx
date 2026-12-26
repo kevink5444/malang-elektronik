@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, ImageOff, Package, ShieldCheck, ShoppingCart } from 'lucide-react';
+import { ArrowLeft, ImageOff, Package, ShieldCheck, ShoppingCart, MessageCircle } from 'lucide-react';
 import api from '../../services/api';
 import { useCart } from '../../contexts/CartContext';
 
@@ -16,6 +16,15 @@ export default function ProductDetailPage() {
   const [cartError, setCartError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [whatsappAdmin, setWhatsappAdmin] = useState('6281234990155');
+
+  useEffect(() => {
+    let active = true;
+    api.get('/storefront/settings').then(({ data }) => {
+      if (active && data.data.settings.whatsapp_admin) setWhatsappAdmin(data.data.settings.whatsapp_admin);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -45,6 +54,18 @@ export default function ProductDetailPage() {
     setCartMessage(result.message);
     setCartError(!result.success);
   };
+  const orderViaWhatsApp = () => {
+    const message = [
+      'Halo MalangElektronik, saya ingin memesan produk berikut:',
+      `Produk: ${product.name}`,
+      `SKU: ${product.sku}`,
+      `Jumlah: ${quantity} unit`,
+      `Harga satuan: ${rupiah(product.price)}`,
+      `Subtotal: ${rupiah(Number(product.price) * quantity)}`,
+      `Link produk: ${window.location.href}`,
+    ].join('\n');
+    window.open(`https://wa.me/${whatsappAdmin}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
+  };
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -56,7 +77,7 @@ export default function ProductDetailPage() {
           <div className="mt-5 flex flex-wrap gap-3"><span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${outOfStock ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>{outOfStock ? 'Stok habis' : 'Stok tersedia'}</span><span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">{product.stock} unit</span></div>
           <div className="mt-7 border-y border-slate-200 py-5"><h2 className="text-sm font-bold text-slate-900">Deskripsi Produk</h2><p className="mt-3 whitespace-pre-line text-sm leading-7 text-slate-600">{product.description || 'Belum ada deskripsi untuk produk ini.'}</p></div>
           <div className="mt-5 space-y-3 text-sm text-slate-600"><p className="flex items-center gap-2"><Package size={17} className="text-blue-700" /> Berat: {product.weight ? `${Number(product.weight).toLocaleString('id-ID')} gram` : 'Belum dicantumkan'}</p><p className="flex items-center gap-2"><ShieldCheck size={17} className="text-blue-700" /> Informasi produk sesuai data katalog toko.</p></div>
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row"><div className="flex items-center justify-between rounded-xl border border-slate-200 sm:w-36"><button type="button" disabled={quantity <= 1 || outOfStock} onClick={() => setQuantity((value) => value - 1)} className="px-4 py-3 text-slate-600 disabled:opacity-30">−</button><span className="text-sm font-bold">{quantity}</span><button type="button" disabled={quantity >= Number(product.stock) || outOfStock} onClick={() => setQuantity((value) => value + 1)} className="px-4 py-3 text-slate-600 disabled:opacity-30">+</button></div><button type="button" disabled={outOfStock} onClick={handleAddToCart} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 py-3.5 text-sm font-bold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-300"><ShoppingCart size={18} /> Tambah ke Keranjang</button></div>
+          <div className="mt-7 space-y-3"><div className="flex flex-col gap-3 sm:flex-row"><div className="flex items-center justify-between rounded-xl border border-slate-200 sm:w-36"><button type="button" disabled={quantity <= 1 || outOfStock} onClick={() => setQuantity((value) => value - 1)} className="px-4 py-3 text-slate-600 disabled:opacity-30" aria-label="Kurangi jumlah">−</button><span className="text-sm font-bold">{quantity}</span><button type="button" disabled={quantity >= Number(product.stock) || outOfStock} onClick={() => setQuantity((value) => value + 1)} className="px-4 py-3 text-slate-600 disabled:opacity-30" aria-label="Tambah jumlah">+</button></div><button type="button" disabled={outOfStock} onClick={handleAddToCart} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 py-3.5 text-sm font-bold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-300"><ShoppingCart size={18} /> Beli / Keranjang</button></div><button type="button" disabled={outOfStock || !whatsappAdmin} onClick={orderViaWhatsApp} className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3.5 text-sm font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300"><MessageCircle size={18} /> Order ke CS via WhatsApp</button><p className="text-center text-[11px] text-slate-500">Pesanan WhatsApp akan dikirim ke Admin toko. Jumlah produk mengikuti pilihan di atas.</p></div>
           {cartMessage && <p role="status" className={`mt-3 text-sm font-medium ${cartError ? 'text-red-600' : 'text-emerald-700'}`}>{cartMessage} {!cartError && <Link to="/keranjang" className="font-bold underline">Lihat keranjang</Link>}</p>}
         </div>
       </div>
