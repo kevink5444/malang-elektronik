@@ -1,0 +1,65 @@
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { ArrowLeft, ImageOff, Package, ShieldCheck, ShoppingCart } from 'lucide-react';
+import api from '../../services/api';
+import { useCart } from '../../contexts/CartContext';
+
+const rupiah = (value) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(value || 0));
+
+export default function ProductDetailPage() {
+  const { slug } = useParams();
+  const { addToCart } = useCart();
+  const [product, setProduct] = useState(null);
+  const [selectedImage, setSelectedImage] = useState('');
+  const [quantity, setQuantity] = useState(1);
+  const [cartMessage, setCartMessage] = useState('');
+  const [cartError, setCartError] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true); setError(''); setCartMessage(''); setQuantity(1);
+    api.get(`/storefront/products/${encodeURIComponent(slug)}`)
+      .then((response) => {
+        if (!active) return;
+        const item = response.data.data.product;
+        setProduct(item);
+        setSelectedImage(item.primary_image?.image_url || item.images?.[0]?.image_url || '');
+      })
+      .catch((requestError) => {
+        if (!active) return;
+        setError(requestError.response?.status === 404 ? 'Produk tidak ditemukan atau sudah tidak tersedia.' : requestError.response?.data?.message || 'Detail produk gagal dimuat.');
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [slug]);
+
+  if (loading) return <div className="mx-auto max-w-7xl px-4 py-24 text-center text-sm text-slate-500">Memuat detail produk...</div>;
+  if (error || !product) return <div className="mx-auto max-w-7xl px-4 py-24 text-center"><p className="font-semibold text-slate-800">{error || 'Produk tidak tersedia.'}</p><Link to="/" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-blue-700 hover:underline"><ArrowLeft size={16} /> Kembali ke katalog</Link></div>;
+
+  const images = product.images || [];
+  const outOfStock = Number(product.stock) <= 0;
+  const handleAddToCart = () => {
+    const result = addToCart(product, quantity);
+    setCartMessage(result.message);
+    setCartError(!result.success);
+  };
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <Link to="/" className="inline-flex items-center gap-2 text-sm font-semibold text-slate-500 hover:text-blue-700"><ArrowLeft size={16} /> Kembali ke katalog</Link>
+      <div className="mt-6 grid gap-8 lg:grid-cols-2 lg:gap-12">
+        <div><div className="flex aspect-square items-center justify-center overflow-hidden rounded-2xl bg-slate-100">{selectedImage ? <img src={selectedImage} alt={product.name} className="h-full w-full object-contain" /> : <div className="text-center text-slate-400"><ImageOff size={44} className="mx-auto" /><p className="mt-2 text-sm">Gambar belum tersedia</p></div>}</div>{images.length > 1 && <div className="mt-3 flex gap-3 overflow-x-auto">{images.map((image) => <button type="button" key={image.id} onClick={() => setSelectedImage(image.image_url)} className={`h-20 w-20 shrink-0 overflow-hidden rounded-xl border-2 ${selectedImage === image.image_url ? 'border-blue-600' : 'border-slate-200'}`}><img src={image.image_url} alt={image.alt_text || product.name} className="h-full w-full object-cover" /></button>)}</div>}</div>
+        <div className="py-2"><p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">{product.category?.name || 'Elektronik'}</p><h1 className="mt-3 text-2xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-3xl">{product.name}</h1><p className="mt-2 text-xs text-slate-400">SKU: {product.sku}</p>
+          <div className="mt-6 flex flex-wrap items-baseline gap-3"><span className="text-3xl font-extrabold text-slate-900">{rupiah(product.price)}</span>{Number(product.compare_price) > Number(product.price) && <span className="text-base text-slate-400 line-through">{rupiah(product.compare_price)}</span>}</div>
+          <div className="mt-5 flex flex-wrap gap-3"><span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${outOfStock ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700'}`}>{outOfStock ? 'Stok habis' : 'Stok tersedia'}</span><span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">{product.stock} unit</span></div>
+          <div className="mt-7 border-y border-slate-200 py-5"><h2 className="text-sm font-bold text-slate-900">Deskripsi Produk</h2><p className="mt-3 whitespace-pre-line text-sm leading-7 text-slate-600">{product.description || 'Belum ada deskripsi untuk produk ini.'}</p></div>
+          <div className="mt-5 space-y-3 text-sm text-slate-600"><p className="flex items-center gap-2"><Package size={17} className="text-blue-700" /> Berat: {product.weight ? `${Number(product.weight).toLocaleString('id-ID')} gram` : 'Belum dicantumkan'}</p><p className="flex items-center gap-2"><ShieldCheck size={17} className="text-blue-700" /> Informasi produk sesuai data katalog toko.</p></div>
+          <div className="mt-7 flex flex-col gap-3 sm:flex-row"><div className="flex items-center justify-between rounded-xl border border-slate-200 sm:w-36"><button type="button" disabled={quantity <= 1 || outOfStock} onClick={() => setQuantity((value) => value - 1)} className="px-4 py-3 text-slate-600 disabled:opacity-30">−</button><span className="text-sm font-bold">{quantity}</span><button type="button" disabled={quantity >= Number(product.stock) || outOfStock} onClick={() => setQuantity((value) => value + 1)} className="px-4 py-3 text-slate-600 disabled:opacity-30">+</button></div><button type="button" disabled={outOfStock} onClick={handleAddToCart} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 py-3.5 text-sm font-bold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-300"><ShoppingCart size={18} /> Tambah ke Keranjang</button></div>
+          {cartMessage && <p role="status" className={`mt-3 text-sm font-medium ${cartError ? 'text-red-600' : 'text-emerald-700'}`}>{cartMessage} {!cartError && <Link to="/keranjang" className="font-bold underline">Lihat keranjang</Link>}</p>}
+        </div>
+      </div>
+    </div>
+  );
+}

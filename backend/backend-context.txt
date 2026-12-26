@@ -1,0 +1,791 @@
+﻿
+
+========== routes/api.php ==========
+
+<?php
+
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\Admin\UserController;
+use App\Http\Controllers\Api\Admin\RoleController;
+use App\Http\Controllers\Api\Admin\PermissionController;
+use App\Http\Controllers\Api\Admin\UserPermissionController;
+use App\Http\Controllers\Api\Admin\CategoryController;
+use App\Http\Controllers\Api\Admin\ProductController;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| API Status
+|--------------------------------------------------------------------------
+*/
+
+Route::get('/status', function () {
+    return response()->json([
+        'success' => true,
+        'message' => 'MalangElektronik API is running.',
+        'application' => config('app.name'),
+        'version' => app()->version(),
+    ]);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Authentication Routes
+|--------------------------------------------------------------------------
+*/
+
+Route::prefix('auth')->group(function () {
+    Route::post('/register', [AuthController::class, 'register'])
+        ->middleware('throttle:5,1');
+
+    Route::post('/login', [AuthController::class, 'login'])
+        ->middleware('throttle:5,1');
+
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::post('/logout', [AuthController::class, 'logout']);
+        Route::get('/me', [AuthController::class, 'me']);
+    });
+});
+
+/*
+|--------------------------------------------------------------------------
+| Admin Routes
+|--------------------------------------------------------------------------
+*/
+
+Route::prefix('admin')
+    ->middleware([
+        'auth:sanctum',
+        'role:super-admin,admin',
+    ])
+    ->group(function () {
+
+        /*
+        |--------------------------------------------------------------------------
+        | Category Management
+        |--------------------------------------------------------------------------
+        */
+
+        Route::prefix('categories')->group(function () {
+            Route::get('/', [CategoryController::class, 'index'])
+                ->middleware('permission:categories.view');
+
+            Route::post('/', [CategoryController::class, 'store'])
+                ->middleware('permission:categories.create');
+
+            Route::get('/{category}', [CategoryController::class, 'show'])
+                ->whereNumber('category')
+                ->middleware('permission:categories.view');
+
+            Route::put('/{category}', [CategoryController::class, 'update'])
+                ->whereNumber('category')
+                ->middleware('permission:categories.update');
+
+            Route::delete('/{category}', [CategoryController::class, 'destroy'])
+                ->whereNumber('category')
+                ->middleware('permission:categories.delete');
+        });
+
+        /*
+        |--------------------------------------------------------------------------
+        | Product Management
+        |--------------------------------------------------------------------------
+        */
+
+        Route::prefix('products')->group(function () {
+            Route::get('/', [ProductController::class, 'index'])
+                ->middleware('permission:products.view');
+
+            Route::post('/', [ProductController::class, 'store'])
+                ->middleware('permission:products.create');
+
+            Route::get('/{product}', [ProductController::class, 'show'])
+                ->whereNumber('product')
+                ->middleware('permission:products.view');
+
+            Route::put('/{product}', [ProductController::class, 'update'])
+                ->whereNumber('product')
+                ->middleware('permission:products.update');
+
+            Route::delete('/{product}', [ProductController::class, 'destroy'])
+                ->whereNumber('product')
+                ->middleware('permission:products.delete');
+
+            Route::delete('/{product}/images/{image}', [
+                ProductController::class,
+                'destroyImage',
+            ])
+                ->whereNumber('product')
+                ->whereNumber('image')
+                ->middleware('permission:products.update');
+        });
+
+        /*
+        |--------------------------------------------------------------------------
+        | User Management
+        |--------------------------------------------------------------------------
+        */
+
+        Route::prefix('users')->group(function () {
+            Route::get('/', [UserController::class, 'index'])
+                ->middleware('permission:users.view');
+
+            Route::post('/', [UserController::class, 'store'])
+                ->middleware('permission:users.create');
+
+            Route::get('/{user}', [UserController::class, 'show'])
+                ->whereNumber('user')
+                ->middleware('permission:users.view');
+
+            Route::put('/{user}', [UserController::class, 'update'])
+                ->whereNumber('user')
+                ->middleware('permission:users.update');
+
+            Route::delete('/{user}', [UserController::class, 'destroy'])
+                ->whereNumber('user')
+                ->middleware('permission:users.delete');
+
+            /*
+            | User-specific Permission
+            */
+
+            Route::get('/{user}/permissions', [
+                UserPermissionController::class,
+                'index',
+            ])
+                ->whereNumber('user')
+                ->middleware('permission:user_permissions.manage');
+
+            Route::put('/{user}/permissions', [
+                UserPermissionController::class,
+                'sync',
+            ])
+                ->whereNumber('user')
+                ->middleware('permission:user_permissions.manage');
+
+            Route::delete('/{user}/permissions', [
+                UserPermissionController::class,
+                'reset',
+            ])
+                ->whereNumber('user')
+                ->middleware('permission:user_permissions.manage');
+        });
+
+        /*
+        |--------------------------------------------------------------------------
+        | Role Management
+        |--------------------------------------------------------------------------
+        */
+
+        Route::prefix('roles')->group(function () {
+            Route::get('/', [RoleController::class, 'index'])
+                ->middleware('permission:roles.view');
+
+            Route::post('/', [RoleController::class, 'store'])
+                ->middleware('permission:roles.manage');
+
+            Route::get('/{role}', [RoleController::class, 'show'])
+                ->whereNumber('role')
+                ->middleware('permission:roles.view');
+
+            Route::put('/{role}', [RoleController::class, 'update'])
+                ->whereNumber('role')
+                ->middleware('permission:roles.manage');
+
+            Route::delete('/{role}', [RoleController::class, 'destroy'])
+                ->whereNumber('role')
+                ->middleware('permission:roles.manage');
+
+            Route::put('/{role}/permissions', [
+                RoleController::class,
+                'syncPermissions',
+            ])
+                ->whereNumber('role')
+                ->middleware('permission:roles.manage');
+        });
+
+        /*
+        |--------------------------------------------------------------------------
+        | Permission Catalog
+        |--------------------------------------------------------------------------
+        */
+
+        Route::get('/permissions', [
+            PermissionController::class,
+            'index',
+        ])->middleware('permission:permissions.view');
+
+        Route::get('/permissions/{permission}', [
+            PermissionController::class,
+            'show',
+        ])
+            ->whereNumber('permission')
+            ->middleware('permission:permissions.view');
+    });
+
+
+
+========== app/Models/User.php ==========
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Notifications\Notifiable;
+use Laravel\Sanctum\HasApiTokens;
+
+class User extends Authenticatable
+{
+    use HasApiTokens, HasFactory, Notifiable;
+
+    protected $fillable = [
+        'name',
+        'email',
+        'password',
+    ];
+
+    protected $hidden = [
+        'password',
+        'remember_token',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' => 'datetime',
+            'password' => 'hashed',
+        ];
+    }
+
+    public function role(): BelongsTo
+    {
+        return $this->belongsTo(Role::class);
+    }
+
+    public function directPermissions(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            Permission::class,
+            'user_permissions'
+        )
+        ->withPivot('is_granted')
+        ->withTimestamps();
+    }
+
+    public function hasPermission(string $permission): bool
+    {
+        if (!$this->role) {
+            return false;
+        }
+
+        if ($this->role->slug === 'super-admin') {
+            return true;
+        }
+
+        $directPermission = $this->directPermissions()
+            ->where('name', $permission)
+            ->first();
+
+        if ($directPermission) {
+            return (bool) $directPermission->pivot->is_granted;
+        }
+
+        return $this->role->permissions()
+            ->where('name', $permission)
+            ->exists();
+    }
+}
+
+
+========== app/Models/Product.php ==========
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Product extends Model
+{
+    protected $fillable = [
+        'category_id',
+        'name',
+        'slug',
+        'sku',
+        'description',
+        'price',
+        'compare_price',
+        'stock',
+        'weight',
+        'is_active',
+        'is_featured',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'price' => 'decimal:2',
+            'compare_price' => 'decimal:2',
+            'stock' => 'integer',
+            'weight' => 'integer',
+            'is_active' => 'boolean',
+            'is_featured' => 'boolean',
+        ];
+    }
+
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(Category::class);
+    }
+
+    public function images(): HasMany
+    {
+        return $this->hasMany(ProductImage::class)
+            ->orderBy('sort_order')
+            ->orderBy('id');
+    }
+
+    public function primaryImage()
+    {
+        return $this->hasOne(ProductImage::class)
+            ->where('is_primary', true);
+    }
+}
+
+
+========== app/Models/Category.php ==========
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Category extends Model
+{
+    protected $fillable = [
+        'parent_id',
+        'name',
+        'slug',
+        'description',
+        'is_active',
+        'sort_order',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'is_active' => 'boolean',
+            'sort_order' => 'integer',
+        ];
+    }
+
+    public function parent(): BelongsTo
+    {
+        return $this->belongsTo(Category::class, 'parent_id');
+    }
+
+    public function children(): HasMany
+    {
+        return $this->hasMany(Category::class, 'parent_id');
+    }
+
+    public function products(): HasMany
+    {
+        return $this->hasMany(Product::class);
+    }
+}
+
+
+========== app/Models/Permission.php ==========
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+
+class Permission extends Model
+{
+    protected $fillable = [
+        'name',
+        'group',
+        'description',
+    ];
+
+    public function roles(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            Role::class,
+            'role_permissions'
+        )->withTimestamps();
+    }
+
+    public function users(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            User::class,
+            'user_permissions'
+        )
+        ->withPivot('is_granted')
+        ->withTimestamps();
+    }
+}
+
+
+========== app/Http/Middleware/CheckPermission.php ==========
+<?php
+
+namespace App\Http\Middleware;
+
+use Closure;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+class CheckPermission
+{
+    public function handle(
+        Request $request,
+        Closure $next,
+        string $permission
+    ): Response {
+        $user = $request->user();
+
+        if (!$user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthenticated.',
+            ], 401);
+        }
+
+        if (!$user->hasPermission($permission)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You do not have the required permission.',
+            ], 403);
+        }
+
+        return $next($request);
+    }
+}
+
+
+========== database/seeders/RolePermissionSeeder.php ==========
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Permission;
+use App\Models\Role;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
+
+class RolePermissionSeeder extends Seeder
+{
+    public function run(): void
+    {
+        DB::transaction(function () {
+            /*
+            |--------------------------------------------------------------------------
+            | Initial Roles
+            |--------------------------------------------------------------------------
+            */
+
+            $roles = [
+                [
+                    'name' => 'Super Admin',
+                    'slug' => 'super-admin',
+                    'description' => 'Pemilik sistem dengan akses penuh.',
+                    'is_system' => true,
+                ],
+                [
+                    'name' => 'Admin',
+                    'slug' => 'admin',
+                    'description' => 'Pengelola toko dengan hak akses yang dapat diatur.',
+                    'is_system' => true,
+                ],
+                [
+                    'name' => 'Customer',
+                    'slug' => 'customer',
+                    'description' => 'Pelanggan toko online.',
+                    'is_system' => true,
+                ],
+            ];
+
+            foreach ($roles as $roleData) {
+                Role::updateOrCreate(
+                    ['slug' => $roleData['slug']],
+                    $roleData
+                );
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | Permission Catalog
+            |--------------------------------------------------------------------------
+            */
+
+            $permissionGroups = [
+                'dashboard' => [
+                    'dashboard.view' => 'Melihat dashboard',
+                ],
+
+                'products' => [
+                    'products.view' => 'Melihat produk',
+                    'products.create' => 'Menambahkan produk',
+                    'products.update' => 'Mengubah produk',
+                    'products.delete' => 'Menghapus produk',
+                ],
+
+                'categories' => [
+                    'categories.view' => 'Melihat kategori',
+                    'categories.create' => 'Menambahkan kategori',
+                    'categories.update' => 'Mengubah kategori',
+                    'categories.delete' => 'Menghapus kategori',
+                ],
+
+                'brands' => [
+                    'brands.view' => 'Melihat brand',
+                    'brands.create' => 'Menambahkan brand',
+                    'brands.update' => 'Mengubah brand',
+                    'brands.delete' => 'Menghapus brand',
+                ],
+
+                'inventory' => [
+                    'inventory.view' => 'Melihat inventaris',
+                    'inventory.update' => 'Mengubah stok',
+                    'inventory.adjust' => 'Melakukan penyesuaian stok',
+                ],
+
+                'orders' => [
+                    'orders.view' => 'Melihat pesanan',
+                    'orders.create' => 'Membuat pesanan',
+                    'orders.update' => 'Mengubah pesanan',
+                    'orders.cancel' => 'Membatalkan pesanan',
+                ],
+
+                'shipments' => [
+                    'shipments.view' => 'Melihat pengiriman',
+                    'shipments.update' => 'Mengelola pengiriman',
+                ],
+
+                'customers' => [
+                    'customers.view' => 'Melihat pelanggan',
+                    'customers.create' => 'Menambahkan pelanggan',
+                    'customers.update' => 'Mengubah data pelanggan',
+                    'customers.delete' => 'Menghapus pelanggan',
+                ],
+
+                'vouchers' => [
+                    'vouchers.view' => 'Melihat voucher',
+                    'vouchers.create' => 'Membuat voucher',
+                    'vouchers.update' => 'Mengubah voucher',
+                    'vouchers.delete' => 'Menghapus voucher',
+                ],
+
+                'reviews' => [
+                    'reviews.view' => 'Melihat ulasan',
+                    'reviews.moderate' => 'Memoderasi ulasan',
+                    'reviews.delete' => 'Menghapus ulasan',
+                ],
+
+                'reports' => [
+                    'reports.view' => 'Melihat laporan',
+                    'reports.export' => 'Mengekspor laporan',
+                ],
+
+                'content' => [
+                    'content.view' => 'Melihat konten',
+                    'content.manage' => 'Mengelola konten dan banner',
+                ],
+
+                'users' => [
+                    'users.view' => 'Melihat pengguna',
+                    'users.create' => 'Membuat pengguna',
+                    'users.update' => 'Mengubah pengguna',
+                    'users.delete' => 'Menghapus pengguna',
+                ],
+
+                'access_control' => [
+                    'roles.view' => 'Melihat role',
+                    'roles.manage' => 'Mengelola role',
+                    'permissions.view' => 'Melihat permission',
+                    'permissions.manage' => 'Mengelola permission',
+                    'user_permissions.manage' => 'Mengatur permission pengguna',
+                ],
+
+                'settings' => [
+                    'settings.view' => 'Melihat pengaturan',
+                    'settings.manage' => 'Mengubah pengaturan sistem',
+                ],
+
+                'activity_logs' => [
+                    'activity_logs.view' => 'Melihat riwayat aktivitas',
+                ],
+
+                'profile' => [
+                    'profile.view' => 'Melihat profil sendiri',
+                    'profile.update' => 'Mengubah profil sendiri',
+                ],
+
+                'cart' => [
+                    'cart.view' => 'Melihat keranjang sendiri',
+                    'cart.manage' => 'Mengelola keranjang sendiri',
+                ],
+
+                'wishlist' => [
+                    'wishlist.view' => 'Melihat wishlist sendiri',
+                    'wishlist.manage' => 'Mengelola wishlist sendiri',
+                ],
+
+                'checkout' => [
+                    'checkout.create' => 'Melakukan checkout',
+                ],
+
+                'reviews_customer' => [
+                    'reviews.create' => 'Menulis ulasan produk',
+                ],
+            ];
+
+            $permissions = [];
+
+            foreach ($permissionGroups as $group => $items) {
+                foreach ($items as $name => $description) {
+                    $permissions[] = Permission::updateOrCreate(
+                        ['name' => $name],
+                        [
+                            'group' => $group,
+                            'description' => $description,
+                        ]
+                    );
+                }
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | Admin Default Permissions
+            |--------------------------------------------------------------------------
+            */
+
+            $adminPermissionNames = [
+                'dashboard.view',
+
+                'products.view',
+                'products.create',
+                'products.update',
+                'products.delete',
+
+                'categories.view',
+                'categories.create',
+                'categories.update',
+                'categories.delete',
+
+                'brands.view',
+                'brands.create',
+                'brands.update',
+                'brands.delete',
+
+                'inventory.view',
+                'inventory.update',
+                'inventory.adjust',
+
+                'orders.view',
+                'orders.create',
+                'orders.update',
+                'orders.cancel',
+
+                'shipments.view',
+                'shipments.update',
+
+                'customers.view',
+                'customers.create',
+                'customers.update',
+
+                'vouchers.view',
+                'vouchers.create',
+                'vouchers.update',
+                'vouchers.delete',
+
+                'reviews.view',
+                'reviews.moderate',
+                'reviews.delete',
+
+                'reports.view',
+                'reports.export',
+
+                'content.view',
+                'content.manage',
+
+                'users.view',
+                'users.create',
+                'users.update',
+
+                'settings.view',
+                'activity_logs.view',
+
+                'profile.view',
+                'profile.update',
+            ];
+
+            $admin = Role::where('slug', 'admin')->firstOrFail();
+
+            $admin->permissions()->sync(
+                Permission::whereIn('name', $adminPermissionNames)
+                    ->pluck('id')
+                    ->all()
+            );
+
+            /*
+            |--------------------------------------------------------------------------
+            | Customer Default Permissions
+            |--------------------------------------------------------------------------
+            */
+
+            $customerPermissionNames = [
+                'profile.view',
+                'profile.update',
+                'cart.view',
+                'cart.manage',
+                'wishlist.view',
+                'wishlist.manage',
+                'checkout.create',
+                'reviews.create',
+            ];
+
+            $customer = Role::where('slug', 'customer')->firstOrFail();
+
+            $customer->permissions()->sync(
+                Permission::whereIn('name', $customerPermissionNames)
+                    ->pluck('id')
+                    ->all()
+            );
+
+            /*
+            |--------------------------------------------------------------------------
+            | Super Admin
+            |--------------------------------------------------------------------------
+            |
+            | Super Admin memiliki akses penuh melalui pemeriksaan
+            | role khusus pada User::hasPermission().
+            |
+            | Tidak perlu menyimpan semua permission ke pivot table.
+            */
+
+            Role::where('slug', 'super-admin')
+                ->firstOrFail()
+                ->permissions()
+                ->sync([]);
+        });
+    }
+}
+
+
+========== MIGRATIONS ==========
+
+
+========== ADMIN CONTROLLERS ==========

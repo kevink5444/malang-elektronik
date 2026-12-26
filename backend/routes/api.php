@@ -9,7 +9,10 @@ use App\Http\Controllers\Api\Admin\UserPermissionController;
 use App\Http\Controllers\Api\Admin\CategoryController;
 use App\Http\Controllers\Api\Admin\ProductController;
 use Illuminate\Support\Facades\Route;
-
+use App\Http\Controllers\Api\Admin\OrderController;
+use App\Http\Controllers\Api\Customer\CheckoutController;
+use App\Http\Controllers\Api\Storefront\ProductController as StorefrontProductController;
+use App\Http\Controllers\Api\Storefront\CategoryController as StorefrontCategoryController;
 /*
 |--------------------------------------------------------------------------
 | API Status
@@ -24,7 +27,28 @@ Route::get('/status', function () {
         'version' => app()->version(),
     ]);
 });
+/*
+|--------------------------------------------------------------------------
+| Public Storefront Routes
+|--------------------------------------------------------------------------
+*/
 
+Route::prefix('storefront')->group(function () {
+    Route::get('/products', [
+        StorefrontProductController::class,
+        'index',
+    ]);
+
+    Route::get('/products/{slug}', [
+        StorefrontProductController::class,
+        'show',
+    ]);
+
+    Route::get('/categories', [
+        StorefrontCategoryController::class,
+        'index',
+    ]);
+});
 /*
 |--------------------------------------------------------------------------
 | Authentication Routes
@@ -116,6 +140,26 @@ Route::prefix('admin')
                 ->whereNumber('image')
                 ->middleware('permission:products.update');
         });
+
+        /*
+        |--------------------------------------------------------------------------
+        | Order Management
+        |--------------------------------------------------------------------------
+        */
+
+        Route::prefix('orders')->group(function () {
+            Route::get('/', [OrderController::class, 'index'])
+                ->middleware('permission:orders.view');
+
+            Route::get('/{order}', [OrderController::class, 'show'])
+                ->whereNumber('order')
+                ->middleware('permission:orders.view');
+
+            Route::put('/{order}', [OrderController::class, 'update'])
+                ->whereNumber('order')
+                ->middleware('permission:orders.update');
+        });
+
 
         /*
         |--------------------------------------------------------------------------
@@ -219,3 +263,26 @@ Route::prefix('admin')
             ->whereNumber('permission')
             ->middleware('permission:permissions.view');
     });
+
+       
+/*
+|--------------------------------------------------------------------------
+| Customer Checkout & Orders
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware([
+    'auth:sanctum',
+    'role:customer',
+])->prefix('customer/orders')->group(function () {
+    Route::get('/', [CheckoutController::class, 'index']);
+
+    Route::post('/', [CheckoutController::class, 'store'])
+        ->middleware('throttle:10,1');
+
+    Route::get('/{order}', [CheckoutController::class, 'show'])
+        ->whereNumber('order');
+
+    Route::post('/{order}/cancel', [CheckoutController::class, 'cancel'])
+        ->whereNumber('order');
+});
