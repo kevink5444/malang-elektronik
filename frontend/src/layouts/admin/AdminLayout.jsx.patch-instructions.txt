@@ -1,0 +1,6 @@
+Tambahkan icon `ChartNoAxesCombined` atau `ChartColumn` pada import lucide-react.
+
+Pada group navigation MANAJEMEN TOKO, tambahkan item:
+{ label: 'Laporan Penjualan', path: '/admin/reports', icon: ChartNoAxesCombined, enabled: true },
+
+Pastikan nama icon tersedia di versi lucide-react proyek. Jika tidak, gunakan `BarChart3` yang sudah umum tersedia.

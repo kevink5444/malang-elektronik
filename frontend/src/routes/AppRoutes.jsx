@@ -4,9 +4,11 @@ import LoginPage from '../pages/auth/LoginPage';
 import RegisterPage from '../pages/auth/RegisterPage';
 import CategoriesPage from '../pages/admin/CategoriesPage';
 import DashboardPage from '../pages/admin/DashboardPage';
+import ReportsPage from '../pages/admin/ReportsPage';
 import UsersPage from '../pages/admin/UsersPage';
 import CustomersPage from '../pages/admin/CustomersPage';
 import ProductsPage from '../pages/admin/ProductsPage';
+import InventoryPage from '../pages/admin/InventoryPage';
 import OrdersPage from '../pages/admin/OrdersPage';
 import StoreSettingsPage from '../pages/admin/StoreSettingsPage';
 import AdminLayout from '../layouts/admin/AdminLayout';
@@ -32,8 +34,10 @@ export default function AppRoutes() {
       <Route element={<ProtectedRoute allowedRoles={['super-admin', 'admin']} />}>
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<DashboardPage />} />
+          <Route path="reports" element={<ReportsPage />} />
           <Route path="categories" element={<CategoriesPage />} />
           <Route path="products" element={<ProductsPage />} />
+          <Route path="inventory" element={<InventoryPage />} />
           <Route path="orders" element={<OrdersPage />} />
           <Route path="customers" element={<CustomersPage />} />
           <Route path="settings" element={<StoreSettingsPage />} />

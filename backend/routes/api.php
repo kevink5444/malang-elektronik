@@ -4,6 +4,8 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\Admin\UserController;
 use App\Http\Controllers\Api\Admin\CustomerController;
+use App\Http\Controllers\Api\Admin\AnalyticsController;
+use App\Http\Controllers\Api\Admin\InventoryController;
 use App\Http\Controllers\Api\Admin\RoleController;
 use App\Http\Controllers\Api\Admin\PermissionController;
 use App\Http\Controllers\Api\Admin\UserPermissionController;
@@ -86,6 +88,23 @@ Route::prefix('admin')
     ])
     ->group(function () {
 
+        /*
+        |--------------------------------------------------------------------------
+        | Dashboard & Sales Reports
+        |--------------------------------------------------------------------------
+        */
+
+        Route::prefix('reports')->group(function () {
+            Route::get('/dashboard', [AnalyticsController::class, 'dashboard'])
+                ->middleware('permission:dashboard.view');
+
+            Route::get('/sales', [AnalyticsController::class, 'sales'])
+                ->middleware('permission:reports.view');
+
+            Route::get('/sales/export', [AnalyticsController::class, 'export'])
+                ->middleware('permission:reports.export');
+        });
+
         /* Store Settings */
         Route::get('/settings', [AdminStoreSettingController::class, 'show'])
             ->middleware('permission:settings.view');
@@ -154,6 +173,18 @@ Route::prefix('admin')
 
         /*
         |--------------------------------------------------------------------------
+        | Inventory Management
+        |--------------------------------------------------------------------------
+        */
+        Route::prefix('inventory')->group(function () {
+            Route::get('/', [InventoryController::class, 'index'])
+                ->middleware('permission:inventory.view');
+            Route::post('/adjust', [InventoryController::class, 'adjust'])
+                ->middleware('permission:inventory.adjust');
+        });
+
+        /*
+        |--------------------------------------------------------------------------
         | Order Management
         |--------------------------------------------------------------------------
         */
@@ -180,6 +211,9 @@ Route::prefix('admin')
 
         Route::prefix('customers')->group(function () {
             Route::get('/', [CustomerController::class, 'index'])
+                ->middleware('permission:customers.view');
+
+            Route::get('/export', [CustomerController::class, 'export'])
                 ->middleware('permission:customers.view');
 
             Route::get('/{customer}', [CustomerController::class, 'show'])

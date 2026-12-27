@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Api\Customer;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
+use App\Models\InventoryMovement;
 use App\Models\Product;
+use App\Services\OrderStockRestorationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -77,6 +79,7 @@ class CheckoutController extends Controller
 
             $subtotalCents = 0;
             $orderItems = [];
+            $stockMovements = [];
 
             foreach ($requestedItems as $productId => $item) {
                 $product = $products->get((int) $productId);
@@ -113,7 +116,14 @@ class CheckoutController extends Controller
                 ];
 
                 // Reservasi stok saat checkout berhasil.
+                $stockBefore = (int) $product->stock;
                 $product->decrement('stock', $quantity);
+                $stockMovements[] = [
+                    'product_id' => $product->id,
+                    'quantity' => $quantity,
+                    'stock_before' => $stockBefore,
+                    'stock_after' => $stockBefore - $quantity,
+                ];
             }
 
             // Ongkos kirim sementara Rp0.
@@ -166,6 +176,16 @@ class CheckoutController extends Controller
 
             foreach ($orderItems as $item) {
                 $order->items()->create($item);
+            }
+
+            foreach ($stockMovements as $movement) {
+                InventoryMovement::create([
+                    ...$movement,
+                    'order_id' => $order->id,
+                    'user_id' => $user->id,
+                    'type' => 'reservation',
+                    'reason' => 'Reservasi stok otomatis saat checkout.',
+                ]);
             }
 
             $order->statusHistories()->create([
@@ -315,25 +335,11 @@ class CheckoutController extends Controller
             ]);
         }
 
-        $items = $order->items()
-            ->orderBy('product_id')
-            ->get();
-
-        foreach ($items as $item) {
-            if (!$item->product_id) {
-                continue;
-            }
-
-            $product = Product::query()
-                ->lockForUpdate()
-                ->find($item->product_id);
-
-            if ($product) {
-                $product->increment('stock', $item->quantity);
-            }
-        }
-
-        $order->stock_restored_at = now();
+        app(OrderStockRestorationService::class)->restore(
+            $order,
+            request()->user()?->id,
+            'Pengembalian stok otomatis karena pesanan dibatalkan pelanggan.'
+        );
     }
 
     /**

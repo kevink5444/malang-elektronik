@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Search,
   RefreshCw,
+  Download,
   Users,
   ShoppingBag,
   UserPlus,
@@ -241,6 +242,7 @@ export default function CustomersPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [selectedCustomerId, setSelectedCustomerId] = useState(null);
+  const [exporting, setExporting] = useState(false);
 
   const loadCustomers = useCallback(async (showRefresh = false) => {
     if (showRefresh) setRefreshing(true);
@@ -267,6 +269,32 @@ export default function CustomersPage() {
     loadCustomers();
   }, [loadCustomers]);
 
+  const handleExport = async () => {
+    setExporting(true);
+    setError('');
+
+    try {
+      const response = await api.get('/admin/customers/export', {
+        params: { search, has_orders: hasOrders },
+        responseType: 'blob',
+      });
+
+      const blob = new Blob([response.data], { type: 'text/csv;charset=utf-8;' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `malang-elektronik-data-pelanggan-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (requestError) {
+      setError(getErrorMessage(requestError));
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const handleSearch = (event) => {
     event.preventDefault();
     setPage(1);
@@ -285,9 +313,14 @@ export default function CustomersPage() {
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Manajemen Pelanggan</h1>
           <p className="mt-1 text-sm text-slate-500">Pantau akun pelanggan dan riwayat transaksi toko.</p>
         </div>
-        <button type="button" onClick={() => loadCustomers(true)} disabled={loading || refreshing} className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 shadow-sm hover:bg-slate-50 disabled:opacity-60">
-          <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} /> Perbarui
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={handleExport} disabled={exporting || loading} className="inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-white px-4 py-2.5 text-sm font-semibold text-emerald-700 shadow-sm hover:bg-emerald-50 disabled:opacity-60">
+            <Download size={16} /> {exporting ? 'Mengekspor...' : 'Ekspor Excel (CSV)'}
+          </button>
+          <button type="button" onClick={() => loadCustomers(true)} disabled={loading || refreshing} className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 shadow-sm hover:bg-slate-50 disabled:opacity-60">
+            <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} /> Perbarui
+          </button>
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

@@ -1,0 +1,5 @@
+Tambahkan import:
+import ReportsPage from '../pages/admin/ReportsPage';
+
+Di dalam Route path="/admin" element={<AdminLayout />}, tambahkan:
+<Route path="reports" element={<ReportsPage />} />

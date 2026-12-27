@@ -8,6 +8,7 @@ use App\Models\Role;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CustomerController extends Controller
 {
@@ -104,6 +105,103 @@ class CustomerController extends Controller
                     'total' => $customers->total(),
                 ],
             ],
+        ]);
+    }
+
+
+    /**
+     * Mengekspor seluruh pelanggan sesuai kata kunci dan filter yang aktif ke CSV UTF-8.
+     * File CSV dapat dibuka langsung menggunakan Microsoft Excel atau LibreOffice.
+     */
+    public function export(Request $request): StreamedResponse
+    {
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:150'],
+            'has_orders' => ['nullable', 'in:all,yes,no'],
+        ]);
+
+        $customerRoleId = Role::query()
+            ->where('slug', 'customer')
+            ->firstOrFail()
+            ->id;
+
+        $search = trim($validated['search'] ?? '');
+
+        $customers = User::query()
+            ->where('role_id', $customerRoleId)
+            ->withCount('orders')
+            ->withSum([
+                'orders as total_order_value' => fn ($query) =>
+                    $query->where('order_status', '!=', 'cancelled'),
+            ], 'total_amount')
+            ->addSelect([
+                'phone' => Order::query()
+                    ->select('customer_phone')
+                    ->whereColumn('orders.user_id', 'users.id')
+                    ->whereNotNull('customer_phone')
+                    ->where('customer_phone', '!=', '')
+                    ->latest('created_at')
+                    ->limit(1),
+            ])
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($builder) use ($search) {
+                    $builder->where('name', 'like', "%{$search}%")
+                        ->orWhere('email', 'like', "%{$search}%")
+                        ->orWhereHas('orders', function ($orders) use ($search) {
+                            $orders->where('customer_phone', 'like', "%{$search}%")
+                                ->orWhere('shipping_phone', 'like', "%{$search}%");
+                        });
+                });
+            })
+            ->when(
+                ($validated['has_orders'] ?? 'all') === 'yes',
+                fn ($query) => $query->has('orders')
+            )
+            ->when(
+                ($validated['has_orders'] ?? 'all') === 'no',
+                fn ($query) => $query->doesntHave('orders')
+            )
+            ->orderBy('name')
+            ->get();
+
+        return response()->streamDownload(function () use ($customers) {
+            $output = fopen('php://output', 'w');
+            // BOM agar karakter UTF-8 terbaca dengan benar oleh Microsoft Excel.
+            fwrite($output, "\xEF\xBB\xBF");
+
+            fputcsv($output, [
+                'Nama Pelanggan',
+                'Email',
+                'Nomor Telepon',
+                'Tanggal Bergabung',
+                'Jumlah Pesanan',
+                'Nilai Pesanan (IDR)',
+            ], ';');
+
+            foreach ($customers as $customer) {
+                $values = [
+                    $customer->name,
+                    $customer->email,
+                    $customer->phone,
+                    $customer->created_at?->format('Y-m-d H:i:s'),
+                    (int) ($customer->orders_count ?? 0),
+                    (float) ($customer->total_order_value ?? 0),
+                ];
+
+                // Cegah formula injection pada kolom teks saat file dibuka di spreadsheet.
+                foreach ([0, 1, 2] as $index) {
+                    if (is_string($values[$index]) && preg_match('/^[=+@\\-\\t\\r]/', $values[$index])) {
+                        $values[$index] = "'" . $values[$index];
+                    }
+                }
+
+                fputcsv($output, $values, ';');
+            }
+
+            fclose($output);
+        }, 'malang-elektronik-data-pelanggan-' . now()->format('Ymd-His') . '.csv', [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Cache-Control' => 'no-store, no-cache, must-revalidate',
         ]);
     }
 

@@ -1,0 +1,14 @@
+// Tambahkan import di bagian atas routes/api.php:
+use App\Http\Controllers\Api\Admin\AnalyticsController;
+
+// Tambahkan di dalam grup Route::prefix('admin')->middleware([...])->group(...):
+Route::prefix('reports')->group(function () {
+    Route::get('/dashboard', [AnalyticsController::class, 'dashboard'])
+        ->middleware('permission:dashboard.view');
+
+    Route::get('/sales', [AnalyticsController::class, 'sales'])
+        ->middleware('permission:reports.view');
+
+    Route::get('/sales/export', [AnalyticsController::class, 'export'])
+        ->middleware('permission:reports.export');
+});

@@ -401,8 +401,8 @@ export default function ProductsPage() {
       return;
     }
 
-    if (Number(form.price) < 0 || Number(form.stock) < 0) {
-      setFormError('Harga dan stok tidak boleh bernilai negatif.');
+    if (Number(form.price) < 0 || (!editingProduct && Number(form.stock) < 0)) {
+      setFormError('Harga dan stok awal tidak boleh bernilai negatif.');
       setSubmitting(false);
       return;
     }
@@ -422,7 +422,11 @@ export default function ProductsPage() {
     payload.append('description', form.description.trim());
     payload.append('price', String(form.price));
     payload.append('compare_price', String(form.compare_price || ''));
-    payload.append('stock', String(form.stock));
+
+    if (!editingProduct) {
+      payload.append('stock', String(form.stock));
+    }
+
     payload.append('weight', String(form.weight));
     payload.append('is_active', form.is_active ? '1' : '0');
     payload.append('is_featured', form.is_featured ? '1' : '0');
@@ -1004,23 +1008,28 @@ export default function ProductsPage() {
                 />
               </div>
 
-              <div>
-                <label
-                  htmlFor="product-stock"
-                  className="mb-1.5 block text-sm font-medium text-slate-700"
-                >
-                  Stok
-                </label>
-                <input
-                  id="product-stock"
-                  name="stock"
-                  type="number"
-                  min="0"
-                  value={form.stock}
-                  onChange={handleFormChange}
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-blue-500"
-                />
-              </div>
+              {!editingProduct && (
+                <div>
+                  <label
+                    htmlFor="product-stock"
+                    className="mb-1.5 block text-sm font-medium text-slate-700"
+                  >
+                    Stok Awal
+                  </label>
+                  <input
+                    id="product-stock"
+                    name="stock"
+                    type="number"
+                    min="0"
+                    value={form.stock}
+                    onChange={handleFormChange}
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-blue-500"
+                  />
+                  <p className="mt-1 text-xs text-slate-500">
+                    Stok awal akan otomatis dicatat pada riwayat inventaris.
+                  </p>
+                </div>
+              )}
 
               <div>
                 <label

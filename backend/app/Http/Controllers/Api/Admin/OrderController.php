@@ -4,11 +4,11 @@ namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Order;
-use App\Models\Product;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use App\Services\OrderStockRestorationService;
 
 class OrderController extends Controller
 {
@@ -283,7 +283,8 @@ class OrderController extends Controller
      */
     private function restoreReservedStock(Order $order): void
     {
-        // Pesanan lama yang belum pernah mereservasi stok.
+        // Pesanan lama yang belum pernah mereservasi stok tidak memiliki
+        // stok yang perlu dikembalikan.
         if (!$order->stock_deducted_at) {
             return;
         }
@@ -294,27 +295,11 @@ class OrderController extends Controller
             ]);
         }
 
-        $items = $order->items()
-            ->orderBy('product_id')
-            ->get();
-
-        foreach ($items as $item) {
-            // Produk yang sudah dihapus tidak memiliki stok aktif
-            // untuk dikembalikan.
-            if (!$item->product_id) {
-                continue;
-            }
-
-            $product = Product::query()
-                ->lockForUpdate()
-                ->find($item->product_id);
-
-            if ($product) {
-                $product->increment('stock', $item->quantity);
-            }
-        }
-
-        $order->stock_restored_at = now();
+        app(OrderStockRestorationService::class)->restore(
+            $order,
+            request()->user()?->id,
+            'Pengembalian stok otomatis karena pesanan dibatalkan Admin.'
+        );
     }
 
     /**

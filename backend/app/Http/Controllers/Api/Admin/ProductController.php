@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Category;
+use App\Models\InventoryMovement;
 use App\Models\Product;
 use App\Models\ProductImage;
 use Illuminate\Http\JsonResponse;
@@ -174,6 +175,20 @@ class ProductController extends Controller
                     'is_featured' => $validated['is_featured'] ?? false,
                 ]);
 
+                $initialStock = (int) ($validated['stock'] ?? 0);
+
+                if ($initialStock > 0) {
+                    InventoryMovement::create([
+                        'product_id' => $product->id,
+                        'user_id' => $request->user()?->id,
+                        'type' => 'initial_stock',
+                        'quantity' => $initialStock,
+                        'stock_before' => 0,
+                        'stock_after' => $initialStock,
+                        'reason' => 'Stok awal saat produk dibuat.',
+                    ]);
+                }
+
                 $this->storeUploadedImages(
                     $product,
                     $request,
@@ -226,6 +241,18 @@ class ProductController extends Controller
      */
     public function update(Request $request, Product $product): JsonResponse
     {
+        if ($request->exists('stock')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Stok tidak dapat diubah melalui pengelolaan produk. Gunakan menu Inventaris untuk penyesuaian stok.',
+                'errors' => [
+                    'stock' => [
+                        'Gunakan menu Inventaris untuk menambah atau mengurangi stok.',
+                    ],
+                ],
+            ], 422);
+        }
+
         $validated = $request->validate([
             'category_id' => [
                 'sometimes',
@@ -252,7 +279,6 @@ class ProductController extends Controller
             'description' => ['sometimes', 'nullable', 'string'],
             'price' => ['sometimes', 'required', 'numeric', 'min:0', 'max:9999999999999.99'],
             'compare_price' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:9999999999999.99'],
-            'stock' => ['sometimes', 'integer', 'min:0'],
             'weight' => ['sometimes', 'integer', 'min:0'],
             'is_active' => ['sometimes', 'boolean'],
             'is_featured' => ['sometimes', 'boolean'],
@@ -333,7 +359,6 @@ class ProductController extends Controller
                     'description',
                     'price',
                     'compare_price',
-                    'stock',
                     'weight',
                     'is_active',
                     'is_featured',

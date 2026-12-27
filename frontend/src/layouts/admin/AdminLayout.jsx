@@ -3,7 +3,9 @@ import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
+  BarChart3,
   Package,
+  Warehouse,
   Tags,
   ShoppingCart,
   Users,
@@ -40,6 +42,8 @@ const navigation = [
       {label: 'Kategori',path: '/admin/categories',icon: Tags,enabled: true,
     },
       { label: 'Pesanan', path: '/admin/orders', icon: ShoppingCart, enabled: true },
+      { label: 'Inventaris', path: '/admin/inventory', icon: Warehouse, enabled: true },
+      { label: 'Laporan Penjualan', path: '/admin/reports', icon: BarChart3, enabled: true },
       { label: 'Pelanggan', path: '/admin/customers', icon: Users, enabled: true },
     ],
   },
