@@ -15,6 +15,8 @@ import AdminLayout from '../layouts/admin/AdminLayout';
 import StorefrontLayout from '../layouts/storefront/StorefrontLayout';
 import HomePage from '../pages/storefront/HomePage';
 import ProductDetailPage from '../pages/storefront/ProductDetailPage';
+import MaintenancePage from '../pages/storefront/MaintenancePage';
+import ProductNotFoundPage from '../pages/storefront/ProductNotFoundPage';
 import CartPage from '../pages/storefront/CartPage';
 import CheckoutPage from '../pages/storefront/CheckoutPage';
 import MyOrdersPage from '../pages/storefront/MyOrdersPage';
@@ -49,6 +51,8 @@ export default function AppRoutes() {
         <Route element={<CartProvider><StorefrontLayout /></CartProvider>}>
           <Route path="/" element={<HomePage />} />
           <Route path="/produk/:slug" element={<ProductDetailPage />} />
+          <Route path="/maintenance" element={<MaintenancePage />} />
+          <Route path="/produk-tidak-ditemukan" element={<ProductNotFoundPage />} />
           <Route path="/keranjang" element={<CartPage />} />
           <Route path="/checkout" element={<CheckoutPage />} />
           <Route path="/pesanan" element={<MyOrdersPage />} />

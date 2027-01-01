@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ChevronLeft,
@@ -124,6 +124,7 @@ export default function ProductsPage() {
   const [editingProduct, setEditingProduct] = useState(null);
   const [form, setForm] = useState(INITIAL_FORM);
   const [formError, setFormError] = useState('');
+  const maintenanceLockRef = useRef(null);
 
   const [existingImages, setExistingImages] = useState([]);
   const [removedImageIds, setRemovedImageIds] = useState([]);
@@ -192,6 +193,33 @@ export default function ProductsPage() {
     loadCategories();
   }, [loadCategories]);
 
+  const releaseMaintenanceLock = async () => {
+    const currentLock = maintenanceLockRef.current;
+    if (!currentLock) return;
+    maintenanceLockRef.current = null;
+    try {
+      await api.delete(`/admin/products/${currentLock.productId}/maintenance-lock`, {
+        data: { token: currentLock.token },
+      });
+    } catch (releaseError) {
+      console.warn('Gagal melepas maintenance lock produk:', releaseError);
+    }
+  };
+
+  useEffect(() => {
+    if (!maintenanceLockRef.current) return undefined;
+    const interval = window.setInterval(async () => {
+      const currentLock = maintenanceLockRef.current;
+      if (!currentLock) return;
+      try {
+        await api.patch(`/admin/products/${currentLock.productId}/maintenance-lock`, { token: currentLock.token });
+      } catch (heartbeatError) {
+        console.error('Heartbeat maintenance produk gagal:', heartbeatError);
+      }
+    }, 30000);
+    return () => window.clearInterval(interval);
+  }, [modalOpen]);
+
   const activeCategories = useMemo(
     () => categories.filter((category) => category.is_active),
     [categories],
@@ -218,6 +246,10 @@ export default function ProductsPage() {
     setError('');
 
     try {
+      const lockResponse = await api.post(`/admin/products/${product.id}/maintenance-lock`);
+      const lockToken = getResponseData(lockResponse).token;
+      maintenanceLockRef.current = { productId: product.id, token: lockToken };
+
       const response = await api.get(`/admin/products/${product.id}`);
       const detail = getResponseData(response).product;
 
@@ -257,6 +289,7 @@ export default function ProductsPage() {
       setFormError('');
       setModalOpen(true);
     } catch (requestError) {
+      await releaseMaintenanceLock();
       setError(getErrorMessage(requestError));
     } finally {
       setSubmitting(false);
@@ -266,6 +299,7 @@ export default function ProductsPage() {
   const closeModal = () => {
     if (submitting) return;
 
+    void releaseMaintenanceLock();
     setModalOpen(false);
     setEditingProduct(null);
     setForm(INITIAL_FORM);
@@ -474,6 +508,7 @@ export default function ProductsPage() {
         setSuccess('Produk berhasil ditambahkan.');
       }
 
+      await releaseMaintenanceLock();
       setModalOpen(false);
       setEditingProduct(null);
       setForm(INITIAL_FORM);

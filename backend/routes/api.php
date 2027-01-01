@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\Admin\PermissionController;
 use App\Http\Controllers\Api\Admin\UserPermissionController;
 use App\Http\Controllers\Api\Admin\CategoryController;
 use App\Http\Controllers\Api\Admin\ProductController;
+use App\Http\Controllers\Api\Admin\ProductEditLockController;
 use App\Http\Controllers\Api\Admin\StoreSettingController as AdminStoreSettingController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\Admin\OrderController;
@@ -47,6 +48,11 @@ Route::prefix('storefront')->group(function () {
     Route::get('/products/{slug}', [
         StorefrontProductController::class,
         'show',
+    ]);
+
+    Route::get('/products/{slug}/maintenance-status', [
+        StorefrontProductController::class,
+        'maintenanceStatus',
     ]);
 
     Route::get('/categories', [
@@ -144,6 +150,18 @@ Route::prefix('admin')
         */
 
         Route::prefix('products')->group(function () {
+            Route::post('/{product}/maintenance-lock', [ProductEditLockController::class, 'acquire'])
+                ->whereNumber('product')
+                ->middleware('permission:products.update');
+
+            Route::patch('/{product}/maintenance-lock', [ProductEditLockController::class, 'heartbeat'])
+                ->whereNumber('product')
+                ->middleware('permission:products.update');
+
+            Route::delete('/{product}/maintenance-lock', [ProductEditLockController::class, 'release'])
+                ->whereNumber('product')
+                ->middleware('permission:products.update');
+
             Route::get('/', [ProductController::class, 'index'])
                 ->middleware('permission:products.view');
 

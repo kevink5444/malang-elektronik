@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Storefront;
 
 use App\Http\Controllers\Controller;
 use App\Models\Product;
+use App\Models\ProductEditLock;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -89,6 +90,22 @@ class ProductController extends Controller
      */
     public function show(string $slug): JsonResponse
     {
+        $lock = ProductEditLock::query()
+            ->whereHas('product', fn ($query) => $query->where('slug', $slug))
+            ->where('expires_at', '>', now())
+            ->first();
+
+        if ($lock) {
+            return response()->json([
+                'success' => false,
+                'code' => 'PRODUCT_MAINTENANCE',
+                'message' => 'Produk sedang diperbarui. Silakan kunjungi kembali beberapa saat lagi.',
+                'product_name' => $lock->product?->name,
+            ], 423);
+        }
+
+        ProductEditLock::query()->where('expires_at', '<=', now())->delete();
+
         $product = Product::query()
             ->where('slug', $slug)
             ->where('is_active', true)
@@ -107,6 +124,31 @@ class ProductController extends Controller
             'message' => 'Detail produk berhasil diambil.',
             'data' => [
                 'product' => $this->productData($product, true),
+            ],
+        ]);
+    }
+
+    /**
+     * Memeriksa apakah detail produk sedang dikunci untuk proses pembaruan admin.
+     */
+    public function maintenanceStatus(string $slug): JsonResponse
+    {
+        $product = Product::query()
+            ->where('slug', $slug)
+            ->where('is_active', true)
+            ->whereHas('category', fn ($query) => $query->where('is_active', true))
+            ->firstOrFail();
+
+        $lock = ProductEditLock::query()
+            ->where('product_id', $product->id)
+            ->where('expires_at', '>', now())
+            ->exists();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'maintenance' => $lock,
+                'product_name' => $product->name,
             ],
         ]);
     }

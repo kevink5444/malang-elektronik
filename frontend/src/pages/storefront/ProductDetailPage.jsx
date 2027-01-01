@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ImageOff, Package, ShieldCheck, ShoppingCart, MessageCircle } from 'lucide-react';
 import api from '../../services/api';
 import { useCart } from '../../contexts/CartContext';
@@ -8,6 +8,7 @@ const rupiah = (value) => new Intl.NumberFormat('id-ID', { style: 'currency', cu
 
 export default function ProductDetailPage() {
   const { slug } = useParams();
+  const navigate = useNavigate();
   const { addToCart } = useCart();
   const [product, setProduct] = useState(null);
   const [selectedImage, setSelectedImage] = useState('');
@@ -27,6 +28,25 @@ export default function ProductDetailPage() {
   }, []);
 
   useEffect(() => {
+    if (!slug) return undefined;
+
+    const interval = window.setInterval(async () => {
+      try {
+        const { data } = await api.get(`/storefront/products/${encodeURIComponent(slug)}/maintenance-status`);
+        if (data.data.maintenance) {
+          navigate(`/maintenance?product=${encodeURIComponent(data.data.product_name || 'Produk')}`, { replace: true });
+        }
+      } catch (requestError) {
+        if (requestError.response?.status === 404) {
+          navigate('/produk-tidak-ditemukan', { replace: true });
+        }
+      }
+    }, 15000);
+
+    return () => window.clearInterval(interval);
+  }, [slug, navigate]);
+
+  useEffect(() => {
     let active = true;
     setLoading(true); setError(''); setCartMessage(''); setQuantity(1);
     api.get(`/storefront/products/${encodeURIComponent(slug)}`)
@@ -38,11 +58,20 @@ export default function ProductDetailPage() {
       })
       .catch((requestError) => {
         if (!active) return;
-        setError(requestError.response?.status === 404 ? 'Produk tidak ditemukan atau sudah tidak tersedia.' : requestError.response?.data?.message || 'Detail produk gagal dimuat.');
+        const status = requestError.response?.status;
+        if (status === 423) {
+          navigate(`/maintenance?product=${encodeURIComponent(requestError.response?.data?.product_name || 'Produk')}`, { replace: true });
+          return;
+        }
+        if (status === 404) {
+          navigate('/produk-tidak-ditemukan', { replace: true });
+          return;
+        }
+        setError(requestError.response?.data?.message || 'Detail produk gagal dimuat.');
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [slug]);
+  }, [slug, navigate]);
 
   if (loading) return <div className="mx-auto max-w-7xl px-4 py-24 text-center text-sm text-slate-500">Memuat detail produk...</div>;
   if (error || !product) return <div className="mx-auto max-w-7xl px-4 py-24 text-center"><p className="font-semibold text-slate-800">{error || 'Produk tidak tersedia.'}</p><Link to="/" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-blue-700 hover:underline"><ArrowLeft size={16} /> Kembali ke katalog</Link></div>;
